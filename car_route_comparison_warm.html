@@ -1,0 +1,539 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Car Route & Price Comparison</title>
+
+    <!-- Leaflet map -->
+    <link rel="stylesheet"
+      href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+
+    <style>
+        :root {
+            --page: #f5eee6;
+            --panel: #fffaf4;
+            --panel-soft: #f4e9dc;
+            --line: #e7d8c8;
+            --text: #30241e;
+            --muted: #8b796b;
+            --accent: #bd7047;
+            --accent-dark: #965333;
+            --accent-light: #f3dfce;
+            --green: #477b61;
+            --green-soft: #e7f1e9;
+            --shadow: 0 16px 42px rgba(75, 49, 31, .09);
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            margin: 0;
+            padding: 24px;
+            background: var(--page);
+            color: var(--text);
+            font-family: Inter, "Segoe UI", Arial, sans-serif;
+        }
+
+        h1 {
+            text-align: center;
+            margin: 12px 0;
+            font-size: 28px;
+            letter-spacing: -.7px;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: var(--muted);
+            margin-bottom: 28px;
+            font-size: 14px;
+        }
+
+        .search-box {
+            max-width: 850px;
+            margin: auto;
+            padding: 28px;
+            background: var(--panel);
+            border-radius: 20px;
+            border: 1px solid var(--line);
+            box-shadow: var(--shadow);
+        }
+
+        .search-box h2 { color: var(--text); margin-bottom: 12px; }
+
+        input {
+            width: 100%;
+            height: 52px;
+            padding: 0 15px;
+            margin: 8px 0;
+            border-radius: 12px;
+            border: 1px solid #dfd4c9;
+            background: #fffdf9;
+            color: var(--text);
+            font: inherit;
+            outline: none;
+            transition: border-color .2s, box-shadow .2s;
+        }
+
+        input:focus {
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px rgba(189,112,71,.12);
+        }
+
+        input::placeholder { color: #a99a8e; }
+
+        button {
+            padding: 14px 22px;
+            background: var(--text);
+            color: #fff8f0;
+            border: none;
+            border-radius: 12px;
+            cursor: pointer;
+            font-size: 15px;
+            font-weight: 700;
+            margin-top: 12px;
+            transition: background .2s, transform .2s;
+        }
+
+        button:hover:not(:disabled) {
+            background: var(--accent-dark);
+            transform: translateY(-1px);
+        }
+
+        button:disabled {
+            background: #c9b8a8;
+            color: #fffaf4;
+            cursor: not-allowed;
+            opacity: .8;
+        }
+
+        .search-box button { width: 100%; }
+
+        #map {
+            height: 400px;
+            max-width: 1100px;
+            margin: 28px auto;
+            border-radius: 18px;
+            border: 1px solid var(--line);
+            box-shadow: var(--shadow);
+            z-index: 1;
+            overflow: hidden;
+        }
+
+        .info {
+            max-width: 1100px;
+            margin: 24px auto;
+            display: flex;
+            justify-content: space-around;
+            flex-wrap: wrap;
+            gap: 16px;
+        }
+
+        .info div {
+            background: var(--panel);
+            border: 1px solid var(--line);
+            padding: 22px;
+            border-radius: 16px;
+            box-shadow: var(--shadow);
+            flex: 1;
+            min-width: 160px;
+            text-align: center;
+        }
+
+        .info h2 {
+            color: var(--accent);
+            margin-bottom: 8px;
+            font-size: 24px;
+        }
+
+        .info p { color: var(--muted); font-size: 13px; }
+
+        .cars {
+            max-width: 1100px;
+            margin: 30px auto;
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+            gap: 20px;
+        }
+
+        .car {
+            background: var(--panel);
+            padding: 25px;
+            border-radius: 18px;
+            text-align: center;
+            border: 1px solid var(--line);
+            box-shadow: var(--shadow);
+            transition: transform .2s, border-color .2s, box-shadow .2s;
+        }
+
+        .car:hover { transform: translateY(-3px); }
+
+        .car.selected {
+            border: 2px solid var(--accent);
+            box-shadow: 0 12px 30px rgba(189,112,71,.14);
+        }
+
+        .car h2 { margin: 15px 0; color: var(--text); }
+
+        .car .price {
+            font-size: 30px;
+            color: var(--accent);
+            font-weight: 700;
+            margin: 15px 0;
+        }
+
+        .car p { color: var(--muted); margin: 8px 0; }
+
+        #message {
+            text-align: center;
+            color: var(--accent-dark);
+            margin-top: 15px;
+            font-size: 14px;
+        }
+
+        @media(max-width: 600px) {
+            body { padding: 14px; }
+            .search-box { padding: 20px; }
+            #map { height: 330px; }
+            h1 { font-size: 24px; }
+        }
+    </style>
+</head>
+
+<body>
+
+    <h1>Find Your Perfect Route</h1>
+    <p class="subtitle">
+        Compare cars, prices and driving distances.
+    </p>
+
+    <div class="search-box">
+        <h2>Enter your journey</h2>
+
+        <input
+            type="text"
+            id="start"
+            placeholder="Starting location (e.g. Varna)"
+        >
+
+        <input
+            type="text"
+            id="destination"
+            placeholder="Destination (e.g. Sofia)"
+        >
+
+        <button onclick="calculateRoute()">
+            Calculate Route
+        </button>
+
+        <p id="message"></p>
+    </div>
+
+    <div class="info">
+        <div>
+            <h2 id="distance">-- km</h2>
+            <p>Total distance</p>
+        </div>
+
+        <div>
+            <h2 id="duration">--</h2>
+            <p>Driving time</p>
+        </div>
+    </div>
+
+    <div id="map"></div>
+
+    <h1>Compare Available Cars</h1>
+    <p class="subtitle">
+        Prices are calculated automatically based on distance.
+    </p>
+
+    <div class="cars" id="cars"></div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+    <script>
+        // Car prices per kilometer in euros
+        const cars = [
+            {
+                name: "BMW M4",
+                pricePerKm: 0.45,
+                image: "BMW"
+            },
+            {
+                name: "Mercedes C63",
+                pricePerKm: 0.50,
+                image: "Mercedes"
+            },
+            {
+                name: "Audi RS7",
+                pricePerKm: 0.55,
+                image: "Audi"
+            },
+            {
+                name: "Porsche 911",
+                pricePerKm: 0.70,
+                image: "Porsche"
+            }
+        ];
+
+        let selectedCar = null;
+        let lastRouteData = null;
+        let map = L.map('map').setView([42.7, 25.5], 7);
+        let routeLayer = null;
+        let markerLayer = L.layerGroup().addTo(map);
+
+        // Esri World Street Map tiles (no CARTO API key required)
+        L.tileLayer(
+            'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
+            {
+                attribution: 'Tiles &copy; Esri, HERE, Garmin, OpenStreetMap contributors, and the GIS user community',
+                maxZoom: 19
+            }
+        ).addTo(map);
+
+        // Display the cars
+        function displayCars(distance) {
+            const container = document.getElementById("cars");
+            container.innerHTML = "";
+
+            cars.forEach((car, index) => {
+                const price = distance * car.pricePerKm;
+
+                const card = document.createElement("div");
+                card.className = "car" +
+                    (selectedCar === index ? " selected" : "");
+
+                card.innerHTML = `
+                    <h2>${car.name}</h2>
+                    <p>Price per kilometer: €${car.pricePerKm.toFixed(2)}</p>
+                    <div class="price">${distance > 0 ? "€" + price.toFixed(2) : "—"}</div>
+                    <p>${distance > 0 ? "Estimated trip price" : "Calculate a route to see the price"}</p>
+                    <button onclick="selectCar(${index})" ${distance > 0 ? "" : "disabled"}>
+                        ${distance > 0 ? "Choose " + car.name : "Calculate route first"}
+                    </button>
+                `;
+
+                container.appendChild(card);
+            });
+        }
+
+        function selectCar(index) {
+            if (!lastRouteData) {
+                document.getElementById("message").textContent =
+                    "Please calculate your route before choosing a car.";
+                return;
+            }
+
+            selectedCar = index;
+            const car = cars[index];
+            const price = Number((lastRouteData.distanceKm * car.pricePerKm).toFixed(2));
+
+            // Save the real route and selected-car calculation for the passenger page.
+            const booking = {
+                start: lastRouteData.start,
+                destination: lastRouteData.destination,
+                startCoords: lastRouteData.startCoords,
+                endCoords: lastRouteData.endCoords,
+                distanceKm: lastRouteData.distanceKm,
+                durationMinutes: lastRouteData.durationMinutes,
+                routeGeometry: lastRouteData.routeGeometry,
+                carName: car.name,
+                pricePerKm: car.pricePerKm,
+                totalPrice: price,
+                currency: "EUR",
+                savedAt: new Date().toISOString()
+            };
+
+            localStorage.setItem("transferBooking", JSON.stringify(booking));
+
+            document.querySelectorAll(".car").forEach((card, i) => {
+                card.classList.toggle("selected", i === index);
+            });
+
+            document.getElementById("message").textContent =
+                car.name + " selected — €" + price.toFixed(2) +
+                ". Opening passenger details...";
+
+            window.location.href = "warm_passenger_booking_page.html";
+        }
+
+        // Find coordinates using multiple geocoding services.
+        // If one provider is blocked or unavailable, the next one is tried.
+        async function getCoordinates(address) {
+            const providers = [
+                async () => {
+                    const url =
+                        "https://geocoding-api.open-meteo.com/v1/search?count=1&language=en&format=json&name=" +
+                        encodeURIComponent(address);
+                    const response = await fetch(url);
+                    if (!response.ok) throw new Error("Open-Meteo: HTTP " + response.status);
+                    const data = await response.json();
+                    if (!data.results || !data.results.length) return null;
+                    return [Number(data.results[0].longitude), Number(data.results[0].latitude)];
+                },
+                async () => {
+                    const url =
+                        "https://photon.komoot.io/api/?limit=1&q=" +
+                        encodeURIComponent(address);
+                    const response = await fetch(url);
+                    if (!response.ok) throw new Error("Photon: HTTP " + response.status);
+                    const data = await response.json();
+                    const feature = data.features && data.features[0];
+                    if (!feature) return null;
+                    return feature.geometry.coordinates.map(Number);
+                },
+                async () => {
+                    const url =
+                        "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&q=" +
+                        encodeURIComponent(address);
+                    const response = await fetch(url, {
+                        headers: { "Accept": "application/json" }
+                    });
+                    if (!response.ok) throw new Error("Nominatim: HTTP " + response.status);
+                    const data = await response.json();
+                    if (!data.length) return null;
+                    return [Number(data[0].lon), Number(data[0].lat)];
+                }
+            ];
+
+            let lastError = null;
+            for (const provider of providers) {
+                try {
+                    const coordinates = await provider();
+                    if (coordinates && coordinates.length === 2 &&
+                        Number.isFinite(coordinates[0]) && Number.isFinite(coordinates[1])) {
+                        return coordinates;
+                    }
+                } catch (error) {
+                    lastError = error;
+                    console.warn("Geocoding provider failed:", error);
+                }
+            }
+
+            if (lastError) {
+                throw new Error(
+                    "Could not contact the location search services. Check your internet connection, " +
+                    "disable any ad/script blocker for this page, or try running the website through Live Server."
+                );
+            }
+            throw new Error("Location not found: " + address + ". Try adding the country name.");
+        }
+
+                // Calculate route and prices
+        async function calculateRoute() {
+            const start = document.getElementById("start").value.trim();
+            const destination =
+                document.getElementById("destination").value.trim();
+
+            const message = document.getElementById("message");
+
+            if (!start || !destination) {
+                message.textContent =
+                    "Please enter both locations.";
+                return;
+            }
+
+            message.textContent = "Calculating route...";
+
+            try {
+                const startCoords = await getCoordinates(start);
+                const endCoords = await getCoordinates(destination);
+
+                const url =
+                    `https://router.project-osrm.org/route/v1/driving/` +
+                    `${startCoords[0]},${startCoords[1]};` +
+                    `${endCoords[0]},${endCoords[1]}` +
+                    `?overview=full&geometries=geojson`;
+
+                let response;
+                try {
+                    response = await fetch(url);
+                } catch (networkError) {
+                    throw new Error(
+                        "The location was found, but the route service could not be reached. " +
+                        "Check your internet connection or try again later."
+                    );
+                }
+
+                if (!response.ok) {
+                    throw new Error("The route service returned an error (HTTP " + response.status + "). Please try again later.");
+                }
+
+                const data = await response.json();
+
+                if (data.code !== "Ok" || !data.routes || !data.routes.length) {
+                    throw new Error("Could not calculate this route.");
+                }
+
+                const route = data.routes[0];
+
+                const km = route.distance / 1000;
+                const minutes = route.duration / 60;
+
+                lastRouteData = {
+                    start,
+                    destination,
+                    startCoords,
+                    endCoords,
+                    distanceKm: km,
+                    durationMinutes: minutes,
+                    routeGeometry: route.geometry
+                };
+
+                document.getElementById("distance").textContent =
+                    km.toFixed(1) + " km";
+
+                const hours = Math.floor(minutes / 60);
+                const remainingMinutes = Math.round(minutes % 60);
+
+                document.getElementById("duration").textContent =
+                    hours > 0
+                    ? `${hours}h ${remainingMinutes}m`
+                    : `${remainingMinutes} min`;
+
+                // Clear the previous route and markers before drawing the new journey
+                if (routeLayer) {
+                    map.removeLayer(routeLayer);
+                }
+                markerLayer.clearLayers();
+
+                routeLayer = L.geoJSON(route.geometry, {
+                    style: {
+                        color: "#d97745",
+                        weight: 5
+                    }
+                }).addTo(map);
+
+                map.fitBounds(routeLayer.getBounds(), {
+                    padding: [30, 30]
+                });
+
+                // Add start and destination markers
+                L.marker([
+                    startCoords[1],
+                    startCoords[0]
+                ]).addTo(markerLayer).bindPopup("Starting point");
+
+                L.marker([
+                    endCoords[1],
+                    endCoords[0]
+                ]).addTo(markerLayer).bindPopup("Destination");
+
+                selectedCar = null;
+                displayCars(km);
+
+                message.textContent = "Route calculated successfully!";
+
+            } catch (error) {
+                message.textContent = error.message;
+            }
+        }
+
+        // Show example prices before searching
+        displayCars(0);
+    </script>
+
+</body>
+</html>

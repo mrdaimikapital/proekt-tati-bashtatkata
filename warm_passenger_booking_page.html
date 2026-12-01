@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Passenger Details | Warm Transfer Booking</title>
+
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+
+  <style>
+    :root {
+      --page: #f5eee6;
+      --panel: #fffaf4;
+      --panel-soft: #f4e9dc;
+      --line: #e7d8c8;
+      --text: #30241e;
+      --muted: #8b796b;
+      --accent: #bd7047;
+      --accent-dark: #965333;
+      --accent-light: #f3dfce;
+      --green: #477b61;
+      --green-soft: #e7f1e9;
+      --shadow: 0 16px 42px rgba(75, 49, 31, .09);
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 24px;
+      background: var(--page);
+      color: var(--text);
+      font-family: Inter, "Segoe UI", Arial, sans-serif;
+    }
+
+    .booking-layout {
+      max-width: 1540px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: minmax(340px, 1.08fr) minmax(430px, 1.12fr) minmax(300px, .62fr);
+      gap: 24px;
+      align-items: start;
+    }
+
+    .map-panel, .details-panel, .summary-panel {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+
+    .map-wrap {
+      height: calc(100vh - 48px);
+      min-height: 640px;
+      position: relative;
+      background: #e8dfd3;
+    }
+    #map { width: 100%; height: 100%; }
+
+    .map-tag {
+      position: absolute;
+      z-index: 500;
+      left: 18px;
+      top: 18px;
+      background: rgba(255,250,244,.96);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 10px 14px;
+      box-shadow: 0 5px 18px rgba(55,35,20,.12);
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .map-tag strong {
+      display: block;
+      color: var(--text);
+      font-size: 14px;
+      margin-top: 3px;
+    }
+
+    .details-panel { padding: 28px 30px 24px; }
+    h1 {
+      font-size: 28px;
+      margin: 0 0 24px;
+      letter-spacing: -.7px;
+    }
+    h2 {
+      font-size: 18px;
+      margin: 0 0 17px;
+    }
+    .section {
+      border-top: 1px solid var(--line);
+      padding: 23px 0;
+    }
+    .section:first-of-type { border-top: 0; padding-top: 0; }
+    .section-heading {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+    }
+    .section-heading h2 { margin: 0; }
+    .hint { color: var(--muted); font-size: 12px; }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+    .field { position: relative; }
+    .field.full { grid-column: 1 / -1; }
+    .field label {
+      display: block;
+      color: var(--muted);
+      font-size: 12px;
+      margin: 0 0 7px 2px;
+    }
+    input, select {
+      width: 100%;
+      height: 52px;
+      border: 1px solid #dfd4c9;
+      border-radius: 12px;
+      background: #fffdf9;
+      color: var(--text);
+      padding: 0 15px;
+      font: inherit;
+      outline: none;
+      transition: border-color .2s, box-shadow .2s;
+    }
+    input:focus, select:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(189,112,71,.12);
+    }
+    input::placeholder { color: #a99a8e; }
+
+    .phone-field {
+      display: flex;
+      gap: 9px;
+      align-items: center;
+      height: 52px;
+      border: 1px solid #dfd4c9;
+      border-radius: 12px;
+      padding: 0 12px;
+      background: #fffdf9;
+    }
+    .phone-field select {
+      width: 100px;
+      height: 38px;
+      padding: 0 5px;
+      border: 0;
+      background: transparent;
+      box-shadow: none;
+    }
+    .phone-field input { border: 0; height: 40px; padding: 0 4px; }
+    .phone-field input:focus { box-shadow: none; }
+
+    .choice-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      border: 1px solid var(--line);
+      background: #fffdf9;
+      padding: 14px;
+      border-radius: 12px;
+      margin-top: 12px;
+    }
+    .choice-row input[type="checkbox"] {
+      width: 18px;
+      height: 18px;
+      accent-color: var(--accent);
+      margin: 0;
+    }
+    .choice-row label { flex: 1; font-size: 14px; cursor: pointer; }
+    .choice-row small { color: var(--muted); }
+
+    .toggle-list { display: grid; gap: 9px; }
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: #f7f1ea;
+      border: 1px solid #eee3d8;
+      border-radius: 12px;
+      padding: 12px 14px;
+      font-size: 14px;
+    }
+    .toggle-row input { display: none; }
+    .switch {
+      width: 42px;
+      height: 24px;
+      background: #d7cabe;
+      border-radius: 20px;
+      position: relative;
+      flex: 0 0 auto;
+      cursor: pointer;
+      transition: .2s;
+    }
+    .switch:after {
+      content: "";
+      position: absolute;
+      width: 18px;
+      height: 18px;
+      top: 3px;
+      left: 3px;
+      background: white;
+      border-radius: 50%;
+      transition: .2s;
+      box-shadow: 0 1px 3px rgba(0,0,0,.18);
+    }
+    .toggle-row input:checked + .switch { background: var(--accent); }
+    .toggle-row input:checked + .switch:after { transform: translateX(18px); }
+    .free-pill, .paid-pill {
+      margin-left: auto;
+      border-radius: 20px;
+      padding: 5px 10px;
+      font-size: 11px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .free-pill { background: var(--green-soft); color: var(--green); }
+    .paid-pill { background: #fff3d8; color: #9c6a24; }
+
+    .trust-row {
+      border-top: 1px solid var(--line);
+      padding: 18px 0;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 10px;
+      color: var(--muted);
+      font-size: 13px;
+      flex-wrap: wrap;
+    }
+    .stars { color: #fff; background: #26845f; padding: 4px 7px; letter-spacing: 2px; border-radius: 4px; }
+    .trust-row strong { color: var(--text); }
+
+    .continue-btn {
+      width: 100%;
+      border: 0;
+      border-radius: 13px;
+      padding: 17px;
+      background: var(--text);
+      color: #fff8f0;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background .2s, transform .2s;
+    }
+    .continue-btn:hover { background: var(--accent-dark); transform: translateY(-1px); }
+
+    .summary-panel { padding: 22px 20px; position: sticky; top: 24px; }
+    .summary-title {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+    .summary-title h2 { font-size: 20px; margin: 0; }
+    .edit-btn {
+      border: 0;
+      background: transparent;
+      color: var(--accent-dark);
+      font-size: 18px;
+      cursor: pointer;
+    }
+    .booking-meta { color: var(--muted); font-size: 12px; margin-bottom: 20px; }
+    .route-stop {
+      display: grid;
+      grid-template-columns: 12px 1fr auto;
+      gap: 8px;
+      align-items: start;
+      margin: 13px 0;
+    }
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--text);
+      margin-top: 5px;
+    }
+    .dot.end { background: #d99a36; }
+    .stop-name { font-size: 14px; font-weight: 700; }
+    .stop-place { color: var(--muted); font-size: 12px; margin-top: 5px; }
+    .stop-time { color: var(--muted); font-size: 12px; padding-top: 20px; white-space: nowrap; }
+    .journey-info {
+      border-left: 1px dashed #d9c6b5;
+      margin: 0 0 12px 4px;
+      padding: 0 0 0 16px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+    .return-btn {
+      width: 100%;
+      border: 0;
+      background: var(--panel-soft);
+      color: var(--accent-dark);
+      border-radius: 10px;
+      padding: 11px;
+      cursor: pointer;
+      font-weight: 600;
+      margin: 10px 0 20px;
+    }
+    .summary-divider { border-top: 1px solid var(--line); margin: 17px 0; }
+    .vehicle-line {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .vehicle-icon {
+      width: 78px;
+      height: 45px;
+      border-radius: 10px;
+      background: var(--panel-soft);
+      display: grid;
+      place-items: center;
+      font-size: 28px;
+    }
+    .vehicle-line strong { display: block; font-size: 14px; }
+    .vehicle-line small { display: block; color: var(--muted); margin-top: 5px; }
+    .change-link { margin-left: auto; color: var(--accent-dark); font-size: 12px; cursor: pointer; }
+    .total-line {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+    }
+    .total-line strong { font-size: 27px; }
+    .total-line small { color: var(--muted); font-size: 11px; }
+    .usd { text-align: right; color: var(--muted); font-size: 11px; margin-top: 4px; }
+    .vat { color: var(--muted); font-size: 12px; margin: 16px 0; }
+    .price-details summary {
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text);
+      display: flex;
+      justify-content: space-between;
+    }
+    .price-details p { color: var(--muted); font-size: 12px; margin: 10px 0 0; display: flex; justify-content: space-between; }
+    .cancel-box {
+      background: var(--green-soft);
+      color: var(--green);
+      border-radius: 10px;
+      padding: 12px;
+      font-size: 13px;
+      font-weight: 700;
+      margin: 17px 0 12px;
+    }
+    .features { color: var(--muted); font-size: 11px; line-height: 2; }
+    .payments {
+      display: flex;
+      justify-content: space-between;
+      gap: 7px;
+      margin-top: 18px;
+      color: #78685c;
+      font-size: 11px;
+      font-weight: 800;
+    }
+    #form-message { color: var(--accent-dark); font-size: 13px; margin-top: 12px; }
+
+    @media (max-width: 1120px) {
+      .booking-layout { grid-template-columns: minmax(300px, .9fr) minmax(400px, 1.1fr); }
+      .summary-panel { grid-column: 1 / -1; position: static; }
+      .map-wrap { height: 560px; min-height: 0; }
+    }
+    @media (max-width: 720px) {
+      body { padding: 12px; }
+      .booking-layout { display: flex; flex-direction: column; }
+      .map-panel, .details-panel, .summary-panel { width: 100%; }
+      .map-wrap { height: 360px; min-height: 0; }
+      .details-panel { padding: 22px 18px; }
+      h1 { font-size: 24px; }
+      .form-grid { grid-template-columns: 1fr; }
+      .field.full { grid-column: auto; }
+      .summary-panel { position: static; }
+    }
+  </style>
+</head>
+
+<body>
+  <main class="booking-layout">
+
+    <!-- LEFT: ROUTE MAP -->
+    <section class="map-panel">
+      <div class="map-wrap">
+        <div id="map"></div>
+        <div class="map-tag">
+          YOUR JOURNEY
+          <strong id="map-route-label">No route selected</strong>
+        </div>
+      </div>
+    </section>
+
+    <!-- CENTER: PASSENGER FORM -->
+    <section class="details-panel">
+      <h1>Passenger details</h1>
+
+      <form id="passenger-form">
+        <div class="section">
+          <div class="section-heading">
+            <h2>Lead passenger</h2>
+            <span class="hint">Required fields *</span>
+          </div>
+
+          <div class="form-grid">
+            <div class="field">
+              <input id="first-name" type="text" placeholder="First name *" required>
+            </div>
+            <div class="field">
+              <input id="last-name" type="text" placeholder="Last name *" required>
+            </div>
+            <div class="field full">
+              <input id="email" type="email" placeholder="Email address *" required>
+            </div>
+            <div class="field full">
+              <label for="phone">Mobile number</label>
+              <div class="phone-field">
+                <select aria-label="Country calling code">
+                  <option value="+44">🇬🇧 +44</option>
+                  <option value="+359" selected>🇧🇬 +359</option>
+                  <option value="+41">🇨🇭 +41</option>
+                  <option value="+39">🇮🇹 +39</option>
+                  <option value="+49">🇩🇪 +49</option>
+                  <option value="+1">🇺🇸 +1</option>
+                </select>
+                <input id="phone" type="tel" placeholder="Mobile number *" required>
+              </div>
+            </div>
+            <div class="field full">
+              <select id="meet-greet">
+                <option value="yes">Meet & Greet included</option>
+                <option value="no">No Meet & Greet</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="section">
+          <div class="section-heading">
+            <h2>Notifications</h2>
+            <span class="hint">Choose how we contact you</span>
+          </div>
+
+          <div class="toggle-list">
+            <div class="toggle-row">
+              <input type="checkbox" id="email-notifications" checked>
+              <label class="switch" for="email-notifications"></label>
+              <label for="email-notifications">Email & app notifications</label>
+              <span class="free-pill">Free</span>
+            </div>
+            <div class="toggle-row">
+              <input type="checkbox" id="sms-notifications">
+              <label class="switch" for="sms-notifications"></label>
+              <label for="sms-notifications">SMS / WhatsApp notifications</label>
+              <span class="paid-pill">+ EUR 1.49</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="trust-row">
+          <span class="stars">★ ★ ★ ★ ★</span>
+          <strong>4.8/5</strong>
+          <span><u>42,220 reviews</u> on</span>
+          <strong style="color:#26845f;">★ Trustpilot</strong>
+        </div>
+
+        <button class="continue-btn" type="submit">Continue <span aria-hidden="true">→</span></button>
+        <p id="form-message" role="status"></p>
+      </form>
+    </section>
+
+    <!-- RIGHT: BOOKING SUMMARY -->
+    <aside class="summary-panel">
+      <div class="summary-title">
+        <h2>Your Booking</h2>
+        <button class="edit-btn" type="button" title="Edit booking" onclick="alert('Booking editor can be connected here.')">✎</button>
+      </div>
+
+      <p class="booking-meta" id="booking-meta">Your selected journey</p>
+
+      <div class="route-stop">
+        <span class="dot"></span>
+        <div>
+          <div class="stop-name" id="pickup-name">Pickup location</div>
+          <div class="stop-place" id="pickup-place">From your previous page</div>
+        </div>
+        <span class="stop-time">01:45 PM</span>
+      </div>
+
+      <div class="journey-info" id="journey-info">Route distance and driving time will appear here</div>
+
+      <div class="route-stop">
+        <span class="dot end"></span>
+        <div>
+          <div class="stop-name" id="dropoff-name">Destination</div>
+          <div class="stop-place" id="dropoff-place">From your previous page</div>
+        </div>
+        <span class="stop-time">10:46 PM</span>
+      </div>
+
+      <button class="return-btn" id="return-button" type="button">↔ &nbsp; Add return</button>
+
+      <div class="section-heading">
+        <span class="hint">Selected vehicle</span>
+        <span class="change-link" onclick="alert('Vehicle selection can be connected here.')">✎ Change</span>
+      </div>
+
+      <div class="vehicle-line">
+        <div class="vehicle-icon" aria-hidden="true">🚘</div>
+        <div>
+          <strong id="selected-car-name">No car selected</strong>
+          <small id="selected-car-rate">Choose a car on the previous page</small>
+        </div>
+      </div>
+
+      <div class="summary-divider"></div>
+
+      <div class="total-line">
+        <span style="font-weight:700;font-size:14px;">Total</span>
+        <div style="text-align:right;">
+          <strong id="total-price">—</strong>
+          <small> EUR</small>
+          <div class="usd" id="price-note">Calculated from your selected car and route</div>
+        </div>
+      </div>
+
+      <p class="vat">All prices include VAT, taxes & tolls</p>
+
+      <details class="price-details">
+        <summary>Price details <span>⌄</span></summary>
+        <p><span>Distance</span><span id="price-distance">—</span></p>
+        <p><span>Price per kilometer</span><span id="price-rate">—</span></p>
+        <p><span>Selected car fare</span><span id="price-fare">—</span></p>
+      </details>
+
+      <div class="cancel-box">♧ &nbsp; Free cancellation</div>
+      <div class="features">✓ Door-to-door service &nbsp; ✓ Meet & Greet<br>
+        ♧ Flight tracking &nbsp; ◉ Licensed chauffeurs</div>
+
+      <div class="payments" aria-label="Accepted payment methods">
+        <span>VISA</span><span>●●</span><span>AMEX</span><span>JCB</span><span>PayPal</span><span> Pay</span>
+      </div>
+    </aside>
+  </main>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    // The car-selection page saves the selected route and car in localStorage.
+    // Both HTML files must be served from the same folder and same local web origin.
+    const booking = JSON.parse(localStorage.getItem("transferBooking") || "null");
+
+    const map = L.map("map", { scrollWheelZoom: false }).setView([42.7, 25.5], 5);
+
+    L.tileLayer(
+      "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",
+      {
+        attribution: "Tiles &copy; Esri, HERE, Garmin, OpenStreetMap contributors",
+        maxZoom: 19
+      }
+    ).addTo(map);
+
+    function formatDuration(minutes) {
+      const total = Math.round(Number(minutes) || 0);
+      const hours = Math.floor(total / 60);
+      const mins = total % 60;
+      return hours ? `${hours}h ${mins}m` : `${mins} min`;
+    }
+
+    function titleCaseLocation(value) {
+      return (value || "").trim();
+    }
+
+    if (booking && Number.isFinite(Number(booking.totalPrice))) {
+      const start = titleCaseLocation(booking.start);
+      const destination = titleCaseLocation(booking.destination);
+      const km = Number(booking.distanceKm);
+      const rate = Number(booking.pricePerKm);
+      const price = Number(booking.totalPrice);
+      const duration = Number(booking.durationMinutes);
+
+      document.getElementById("map-route-label").textContent =
+        `${start} → ${destination}`;
+      document.getElementById("booking-meta").textContent =
+        `${start} to ${destination} · 1 selected vehicle`;
+
+      document.getElementById("pickup-name").textContent = start;
+      document.getElementById("pickup-place").textContent = "Starting location";
+      document.getElementById("dropoff-name").textContent = destination;
+      document.getElementById("dropoff-place").textContent = "Destination";
+
+      document.getElementById("journey-info").textContent =
+        `~ ${formatDuration(duration)} · ${km.toFixed(1)} km / ${(km * 0.621371).toFixed(1)} miles`;
+
+      document.getElementById("selected-car-name").textContent = booking.carName;
+      document.getElementById("selected-car-rate").textContent =
+        `€${rate.toFixed(2)} per km`;
+
+      document.getElementById("total-price").textContent = price.toFixed(2);
+      document.getElementById("price-note").textContent = "Final estimated transfer price";
+      document.getElementById("price-distance").textContent = `${km.toFixed(1)} km`;
+      document.getElementById("price-rate").textContent = `€${rate.toFixed(2)} / km`;
+      document.getElementById("price-fare").textContent = `€${price.toFixed(2)}`;
+
+      const startCoords = booking.startCoords;
+      const endCoords = booking.endCoords;
+
+      if (booking.routeGeometry && booking.routeGeometry.coordinates) {
+        const route = L.geoJSON(booking.routeGeometry, {
+          style: { color: "#bd7047", weight: 5, opacity: .95 }
+        }).addTo(map);
+        map.fitBounds(route.getBounds(), { padding: [30, 30] });
+      } else if (startCoords && endCoords) {
+        const line = L.polyline(
+          [[startCoords[1], startCoords[0]], [endCoords[1], endCoords[0]]],
+          { color: "#bd7047", weight: 5, dashArray: "8 7" }
+        ).addTo(map);
+        map.fitBounds(line.getBounds(), { padding: [30, 30] });
+      }
+
+      if (startCoords) {
+        L.marker([startCoords[1], startCoords[0]]).addTo(map)
+          .bindPopup(`Pickup: ${start}`);
+      }
+      if (endCoords) {
+        L.marker([endCoords[1], endCoords[0]]).addTo(map)
+          .bindPopup(`Drop-off: ${destination}`);
+      }
+    } else {
+      document.getElementById("map-route-label").textContent = "No route selected";
+      document.getElementById("pickup-name").textContent = "No pickup selected";
+      document.getElementById("dropoff-name").textContent = "No destination selected";
+      document.getElementById("selected-car-name").textContent = "No car selected";
+      document.getElementById("total-price").textContent = "—";
+      document.getElementById("form-message").textContent =
+        "No booking details were received. Return to the car comparison page, calculate a route, and choose a car.";
+    }
+
+    document.getElementById("return-button").addEventListener("click", function () {
+      const active = this.dataset.active === "true";
+      this.dataset.active = String(!active);
+      this.textContent = active ? "↔  Add return" : "✓  Return added";
+      this.style.background = active ? "var(--panel-soft)" : "var(--accent-light)";
+    });
+
+    document.getElementById("passenger-form").addEventListener("submit", function (event) {
+      event.preventDefault();
+      if (!this.reportValidity()) return;
+
+      if (!booking) {
+        document.getElementById("form-message").textContent =
+          "Please select a route and car before continuing.";
+        return;
+      }
+
+      const firstName = document.getElementById("first-name").value.trim();
+      const lastName = document.getElementById("last-name").value.trim();
+
+      document.getElementById("form-message").textContent =
+        `Thank you, ${firstName} ${lastName}. Your ${booking.carName} transfer from ${booking.start} to ${booking.destination} is €${Number(booking.totalPrice).toFixed(2)}. Connect a booking backend to complete the reservation.`;
+    });
+  </script>
+</body>
+</html>
